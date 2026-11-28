@@ -1,21 +1,21 @@
 ---
 name: implement-licensing
-description: "Use when: integrating the Monaiq licensing SDK into a .NET or React app, installing packages, configuring credentials/endpoints, registering services/providers, or verifying runtime license validation."
+description: "Use when: integrating the Monaiq licensing SDK into a .NET, React or Node.js app, installing packages, configuring credentials/endpoints, registering services/providers, or verifying runtime license validation."
 agent: monaiq
 auto-invoke:
   - "User wants to integrate licensing SDK into their application — has a product catalog already set up"
   - "User wants to add license validation to their project and needs package installation and configuration"
   - "User asks how to set up Monaiq licensing in code — not asking about pricing or catalog design"
-tags: [sdk, integration, licensing, setup, dotnet, react]
+tags: [sdk, integration, licensing, setup, dotnet, react, node]
 category: integration
 allowed-tools: [Read, Write, Edit, Grep, Glob, Bash, profile, product, product_feature, implement_base, fetch_step_resources, monaiq_journal, mcp__plugin_monaiq_monaiq__profile, mcp__plugin_monaiq_monaiq__product, mcp__plugin_monaiq_monaiq__product_feature, mcp__plugin_monaiq_monaiq__implement_base, mcp__plugin_monaiq_monaiq__fetch_step_resources, mcp__plugin_monaiq_monaiq__monaiq_journal]
-argument-hint: "platform (dotnet|dotnet/blazor-server|react|react/vite|react/nextjs)"
+argument-hint: "platform (dotnet|dotnet/blazor-server|react|react/vite|react/nextjs|node)"
 tier: 2
 invoked-by: [getting-started]
 ---
 
 <objective>
-Integrate the Monaiq licensing SDK into a .NET or React app using `implement_base` and canonical resources as the implementation authority. The skill owns platform detection, credential strategy, package/config/DI setup, runtime validation, and downstream handoff to feature gates or purchase flow.
+Integrate the Monaiq licensing SDK into a .NET, React or Node.js app using `implement_base` and canonical resources as the implementation authority. The skill owns platform detection, credential strategy, package/config/DI setup, runtime validation, and downstream handoff to feature gates or purchase flow.
 </objective>
 
 <monaiq-agent-handoff>
@@ -90,7 +90,7 @@ Install the SDK package for the target stack. For the installation command, pack
 
 Fetch `monaiq://sdk/{stack}/setup` via the MCP `resources/read` operation or `fetch_step_resources` tool before proceeding.
 
-> **Note (.NET):** The SDK depends on Sidub.Platform 1.11.4, whose packages exclude the Metalama build and analyzer assets from consumers. Do not add an `<ExcludeAssets>` Metalama workaround.
+> **Note (.NET):** The Sidub.Platform packages the SDK depends on exclude the Metalama build and analyzer assets from consumers. Do not add an `<ExcludeAssets>` Metalama workaround.
 
 ## Step 3: Namespace Reference
 
@@ -188,6 +188,7 @@ After completing the integration:
 
 - `monaiq://sdk/dotnet/setup` — .NET SDK setup narrative.
 - `monaiq://sdk/react/setup` — JavaScript SDK setup narrative for React.
+- `monaiq://sdk/node/setup` — JavaScript SDK setup narrative for Node.js.
 - `monaiq://platforms/api-surface/dotnet` — .NET method signatures and null semantics.
 - `monaiq://platforms/api-surface/react` — React method signatures and null semantics.
 - `monaiq://platforms/manifest/dotnet` — Full machine-readable .NET platform manifest.

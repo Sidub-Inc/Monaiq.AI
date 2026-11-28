@@ -1,15 +1,15 @@
 ---
 name: implement-purchase-flow
-description: "Use when: adding an in-app license purchase flow, buy button, taking payments (Stripe) through Monaiq's hosted checkout page, checkout result handling, credential persistence, or post-purchase SDK refresh."
+description: "Use when: adding an in-app license purchase flow, buy button, taking payments through Monaiq's hosted checkout page, checkout result handling, credential persistence, or post-purchase SDK refresh."
 agent: monaiq
 auto-invoke:
   - "User wants to add in-app purchases or checkout to their application"
-  - "User wants to take payments, or asks to integrate Stripe, for license purchasing"
+  - "User wants to take payments, or asks to integrate a payment provider such as Stripe or Finix, for license purchasing"
   - "User asks how to embed a buy button or purchase flow"
-tags: [sdk, checkout, purchase, licensing, stripe]
+tags: [sdk, checkout, purchase, licensing]
 category: integration
 allowed-tools: [Read, Write, Edit, Grep, Glob, Bash, profile, offering, feature_offering, implement_purchase_flow, fetch_step_resources, monaiq_journal, mcp__plugin_monaiq_monaiq__profile, mcp__plugin_monaiq_monaiq__offering, mcp__plugin_monaiq_monaiq__feature_offering, mcp__plugin_monaiq_monaiq__implement_purchase_flow, mcp__plugin_monaiq_monaiq__fetch_step_resources, mcp__plugin_monaiq_monaiq__monaiq_journal]
-argument-hint: "platform (dotnet|dotnet/blazor-server|react|react/vite|react/nextjs)"
+argument-hint: "platform (dotnet|dotnet/blazor-server|react|react/vite|react/nextjs|node)"
 tier: 3
 invoked-by: [implement-licensing, manage-catalog]
 ---
@@ -184,7 +184,7 @@ Fetch `monaiq://platforms/pitfalls/{platform}` via the MCP `resources/read` oper
 Once the credential is persisted, **refresh the client and read current state** so the rest of the app
 sees the new entitlements without a full reload:
 
-- **JavaScript SDK (React and Node):** `await client.refresh({ ...client.getConfig(), encodedCredential }); const state = await client.getState();`
+- **JavaScript SDK (React and Node):** `await client.refresh({ ...licensingConfig, encodedCredential }); const state = await client.getState();`, where `licensingConfig` is the configuration the client was created with
 - **.NET:** `var state = await provider.GetState(serviceReference, context);`
 
 Wire these two calls into whatever success-callback shape your app already uses — the end of the

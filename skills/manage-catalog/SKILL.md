@@ -105,7 +105,7 @@ For rate-limit features, both `SampleSeconds` and `RateLimit` are required (use 
 
 For allowance features, send `"__sidub_entityType": "ProductFeatureOffering.Quota"` with `Allowance` — the uses per billing period, 0 or more. An `Allowance` of 0 (or the string `"unlimited"`) is no cap: every use is counted and reported, and none is refused.
 
-For limit features, send `"__sidub_entityType": "ProductFeatureOffering.Limit"` with `Limit` — the number the app holds to, 0 or more, or `null` (or the string `"unlimited"`) for unlimited. A limit needs SDK 2.4.0 or later: an older .NET SDK (before 2.4.0) fails the whole authorization for a licence carrying a Limit, not just that feature.
+For limit features, send `"__sidub_entityType": "ProductFeatureOffering.Limit"` with `Limit` — the number the app holds to, 0 or more, or `null` (or the string `"unlimited"`) for unlimited. A limit needs SDK 2.4.0 or later: an older .NET SDK (before 2.4.0) fails the whole authorization for a license carrying a Limit, not just that feature.
 
 Do not send an `Id` on any create: the server mints every catalog id and ignores a supplied one. Read the id back from the create response.
 

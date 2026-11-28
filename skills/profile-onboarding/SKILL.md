@@ -73,7 +73,7 @@ Call the `profile` tool with `startStep=1` to view the seller profile.
 | `SupportContact` | Where buyers reach the account for help: an email address or an https link, set by an owner in Settings |
 | `LegalName` | Legal business name on file |
 | `ProfileStatus` | Account completeness: `NotStarted` → `Incomplete` → `Completed` |
-| `ResellerStatus` | Onboarding state: `NotStarted`, then `Enabled` on accepting the seller agreement. There is no approval step |
+| `ResellerStatus` | Onboarding state: `NotStarted`, then `Enabled` on accepting the seller agreement. While selling is by invitation, as during preview, only an invited account may accept it (see `ResellerStatus = NotStarted` below) |
 | `platformPlan` | The account's Monaiq platform standing — what it may SELL (see Platform Standing below) |
 | `payouts` | Where the seller's payouts stand (see Payouts below) |
 | `canSell` | True when terms are accepted, the account holds a plan, and payouts are `Connected` or `Needs attention`; `canSellBlockedBy` lists what is missing (`invitation`, `terms`, `plan`, `payouts`) |
@@ -120,7 +120,7 @@ The `IssuerClientId` is the primary identifier for the seller account. It is use
 
 ## Payouts
 
-A seller is paid through Stripe, set up inside Monaiq. In the Monaiq Portal the seller gives their country first, then Stripe's own screens open inside the Portal for their business details, the bank account they are paid into and an ID check. Stripe runs the payouts to their bank; Monaiq keeps its platform fee on each sale, and keeps it when the seller refunds a sale; when Monaiq refunds a payment by itself, one that arrived for an invoice already paid or cancelled or one at checkout for a license it couldn't issue, its fee goes back to the seller too. There is no separate Stripe dashboard to sign in to: updating details later happens in the same screens on the Payouts page.
+A seller is paid through Stripe or Finix, whichever they choose when they set up payouts, and Finix boards sellers in Canada only. In the Monaiq Portal the seller gives their country first, then the partner takes their business details, the bank account they are paid into and an ID check: Stripe's own screens open inside the Portal, and Finix's secure page opens and returns to Monaiq. The partner runs the payouts to their bank; Monaiq keeps its platform fee on each sale, and keeps it on every refund: when the seller refunds a sale, and when Monaiq refunds a payment by itself, one that arrived for an invoice already paid or cancelled or one at checkout for a license it couldn't issue. With Stripe there is no separate dashboard to sign in to: updating details later happens in the same screens on the Payouts page.
 
 `profile` step 1 returns a `payouts` block: `state`, `line`, `outstanding`, `deadline` and `portalUrl`. It is Monaiq's own reading of the seller's payouts account, in seven words and never the provider's codes. Say `line` to the user as written.
 
@@ -128,8 +128,8 @@ A seller is paid through Stripe, set up inside Monaiq. In the Monaiq Portal the 
 |-----------------|---------------|---------|
 | `Not started` | Payouts have not been set up. | false |
 | `Setting up` | The seller's details are still being given, or are being checked with nothing for the seller to do (`outstanding` is 0). | false |
-| `Connected` | The seller sells and is paid. | true |
-| `Needs attention` | The seller still sells, and something is needed by `deadline`; until it is in, payouts to their bank may wait. | true |
+| `Connected` | The seller sells and is paid. Where their payouts account has no screen for changing details, `line` says they change them through Monaiq support. | true |
+| `Needs attention` | The seller still sells. Something is needed by `deadline` (`outstanding` above 0), or the account is being reviewed and nothing is needed from the seller (`outstanding` is 0); either way payouts to their bank may wait. | true |
 | `Paused` | Selling is paused: the seller's customers keep access and their renewals wait. The provider wants something (`outstanding` above 0), is reviewing the account, or Monaiq paused it. | false |
 | `Stopped` | The payouts account was declined. Licenses already sold run to the end of what was paid for and don't renew. | false |
 | `Disconnected` | The payouts account is no longer connected; the seller sets up payouts again. Licenses already sold run to the end of what was paid for and don't renew. | false |
@@ -186,7 +186,7 @@ Seller terms need the business name buyers will see. When the account has none, 
 
 ## Billing Rules (Step 5)
 
-A seller's rules for the customers they bill live on the account, not on offerings. Call the `profile` tool with `startStep=5` and `data` holding only the settings to change: `suspensionGraceHours` (0 to 168, the seven days a failed payment is retried; how long after a failed card payment, or after an invoice's due date, a customer who has not paid keeps access before the license is suspended; 48 by default; 0 suspends at once), `remindBeforeTrialEnds` (emails the customer 2 days before a trial ends; on by default) and `remindBeforeRenewal` (emails the customer 7 days before a subscription billed monthly or less often renews; on by default). Step 5 with no `data` reads the current values. Only an owner can change them; a member's call answers `OwnerOnly`.
+A seller's rules for the customers they bill live on the account, not on offerings. Call the `profile` tool with `startStep=5` and `data` holding only the settings to change: `suspensionGraceHours` (0 to 168, the seven days a failed payment is retried; how long after a failed card payment, or after an invoice's due date, a customer who has not paid keeps access before the license is suspended; 48 by default; 0 suspends at once), and `remindBeforeTrialEnds` (emails the customer 2 days before a trial ends; on by default). `remindBeforeRenewal` reads true and cannot be switched off: the law and the card networks require every subscriber to be emailed 7 days before each renewal of a plan of 45 days or shorter, 30 days before each renewal of a longer plan, and once a year on a monthly or shorter plan. Step 5 with no `data` reads the current values. Only an owner can change them; a member's call answers `OwnerOnly`.
 
 ## Customer Sign-in (Step 6)
 

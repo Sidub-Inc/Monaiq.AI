@@ -15,7 +15,7 @@ invoked-by: [implement-licensing, manage-catalog]
 ---
 
 <objective>
-Add license feature checks to an SDK-integrated .NET or React app without guessing SDK APIs or hiding premium capability state. The skill handles feature discovery, checkpointed implementation planning, authoritative tool guidance, build validation, and journal completion.
+Add license feature checks to an SDK-integrated .NET, React or Node.js app without guessing SDK APIs or hiding premium capability state. The skill handles feature discovery, checkpointed implementation planning, authoritative tool guidance, build validation, and journal completion.
 </objective>
 
 <monaiq-agent-handoff>

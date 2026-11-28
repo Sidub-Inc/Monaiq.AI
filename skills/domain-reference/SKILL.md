@@ -65,7 +65,7 @@ Fetch `monaiq://domain/model` via the MCP `resources/read` operation or `fetch_s
 **Key entities covered:**
 - Customer, CustomerMember, Product, ProductFeature (polymorphic: Access/RateLimit/Quota/Limit)
 - ProductOffering, FeatureOffering (polymorphic: ServiceAccess/RateLimit/Quota/Limit)
-- License, LicenseFeature, FeatureRate, Seat
+- License, LicenseFeature, Seat (what a buyer is billed on is the rate agreement on the payments ledger, not a Monaiq entity)
 - KeyDescriptor, EncodedCredential
 
 ## Fetch Namespace Reference
