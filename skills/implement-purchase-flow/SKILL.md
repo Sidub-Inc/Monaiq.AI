@@ -4,7 +4,7 @@ description: "Use when: adding an in-app license purchase flow, buy button, taki
 agent: monaiq
 auto-invoke:
   - "User wants to add in-app purchases or checkout to their application"
-  - "User wants to take payments, or asks to integrate a payment provider such as Stripe or Finix, for license purchasing"
+  - "User wants to take payments, or asks to integrate a payment provider, such as Stripe, Finix or PayPal, for license purchasing"
   - "User asks how to embed a buy button or purchase flow"
 tags: [sdk, checkout, purchase, licensing]
 category: integration
@@ -65,7 +65,7 @@ For `CHECKPOINT-CHECKOUT-ARCHITECTURE`, `CHECKPOINT-PRE-BUSINESS-LOGIC-EDIT`, `C
 <experience-contract>
 ## Purchase Experience Contract
 
-You do not integrate a payment provider. Monaiq takes the payment on its hosted checkout page and runs billing, so the app never holds card details, payment keys or webhooks. If the user asks to "add Stripe", this is the skill: the checkout below is how the seller gets paid.
+You do not integrate a payment provider. Monaiq takes the payment on its hosted checkout page and runs billing, so the app never holds card details, payment keys or webhooks. If the user asks to "add Stripe" or another provider, this is the skill: the checkout below is how the seller gets paid, through Finix, Monaiq's payment partner.
 
 Design purchase UI around the host app's job, not a universal Monaiq screen. A full license page or purchase page is appropriate when the user is comparing offerings, managing billing, or intentionally reviewing account state; a compact feature-level upsell is appropriate beside a locked action when the user already understands the task and needs the shortest trustworthy upgrade route. In both cases, keep the experience host-native, calm, task-focused, and persuasive without turning the application into a marketing page.
 
@@ -138,7 +138,7 @@ Fetch `monaiq://config/endpoints` via the MCP `resources/read` operation or `fet
 
 **Security notes (platform-neutral):**
 - Never expose the `ApiKey` to frontend code or ship it in an app the buyer runs — distributed apps use the buyer-bearer path, browsers proxy through your backend.
-- `IssuerClientId` identifies your seller account — obtained from the `profile` tool. The `ApiKey` (key path) is revealed to owners of the account only.
+- `IssuerClientId` identifies your seller account — obtained from the `profile` tool. The `ApiKey` (key path) is shown once, when an owner makes it on the API key page or with `rotate_api_key`; no tool reads it back.
 - Use HTTPS for every success / cancel URL.
 
 **Key path, free offering, typed address:** the create response may carry a `ClaimUrl`. When it
@@ -157,7 +157,7 @@ the status vocabulary is unchanged.
 **Buyer already signed in to your app:** if your app signs the buyer in with OpenID Connect before
 the sale, send their ID token as `BuyerIdToken` on the same request. The claim page then shows one
 confirm and no one-time code. It needs the seller's issuer registered first, with `profile` step 6
-or under Account settings → Customer sign-in in the portal: the token's `iss` exactly, and your app's client ID (`aud`). Request
+or in the portal under Settings → Store → Advanced → Customer sign-in: the token's `iss` exactly, and your app's client ID (`aud`). Request
 the `email` scope; the token's `email` must be the customer email. A token that is expired, from
 another issuer, for another address or badly signed is ignored, never an error: the buyer gets the
 one-time code as before. The proof is honoured for one hour from the token's `iat`. Never send an
@@ -232,7 +232,7 @@ Fetch `monaiq://platforms/pitfalls/{platform}` via the MCP `resources/read` oper
 - `implement_purchase_flow` — Interactive step-by-step checkout integration (call `startStep=1` through `startStep=4` consecutively).
 - `offering` — Browse available product offerings.
 - `feature_offering` — View feature assignments for an offering.
-- `profile` — Retrieve `IssuerClientId`, and `ApiKey` for an owner of the account (key path only).
+- `profile` — Retrieve `IssuerClientId`, and whether the account has an `ApiKey` (the key itself is shown only when it is made).
 
 ## Related Resources
 
@@ -256,7 +256,7 @@ Fetch `monaiq://platforms/pitfalls/{platform}` via the MCP `resources/read` oper
 
 | Failure Point | Symptom | Recovery Action |
 |--------------|---------|----------------|
-| Checkout creation fails | Checkout-create call returns error | Verify `IssuerClientId` (and, on the key path, the `ApiKey` — an owner re-fetches it from `profile`). Confirm the offering's Status is Public or Private and the seller holds a Monaiq plan (`profile` step 1 `platformPlan`). A refused checkout (`CheckoutFailed`, `SellerPaymentsUnavailable`, `PayoutsNeedAttention`, `PayoutsPaused`, `PayoutsStopped`, `PayoutsDisconnected`, `PaymentsUnavailable`) carries a Message written for the buyer: the app shows it and never the success page. A payouts code, or a `CheckoutFailed` saying the seller has not set up payments, is the seller's to answer at `profile` step 1 `payouts.portalUrl`. |
+| Checkout creation fails | Checkout-create call returns error | Verify `IssuerClientId` (and, on the key path, the `ApiKey` — an owner re-fetches it from `profile`). Confirm the offering's Status is Public or Private and the seller holds a Monaiq plan (`profile` step 1 `platformPlan`). A refused checkout (`CheckoutFailed`, `SellerPaymentsUnavailable`, `PayoutsNeedAttention`, `PayoutsPaused`, `PayoutsStopped`, `PayoutsDisconnected`, `RegionNotServed`, `SellerRegionsNotStated`, `PaymentsUnavailable`) carries a Message written for the buyer: the app shows it and never the success page. A payouts code, or a `CheckoutFailed` saying the seller has not set up payments, is the seller's to answer at `profile` step 1 `payouts.portalUrl`. `RegionNotServed` is Monaiq's to put right: the seller reads `payouts.line`. |
 | The return to the app fails | The buyer paid but the success page cannot find the checkout | Verify success and cancel URLs are absolute and use HTTPS, and that the success page reads `request_id` and finds the `CheckoutId` saved under it. Confirm the offering's `BaseRate` and `Currency` are valid. |
 | Checkout-result retrieval returns no credential | Result poll returns an empty encoded-credential value | The checkout may not be complete yet — retry after a short delay; a key-path claim stays pending until the buyer accepts. A completed purchase of more than one seat carries no credential by design — issue one per seat from its seat IDs. If persistent, verify the checkout ID is correct. |
 | Credential storage fails | License purchased but credential lost | Re-call the checkout-result retrieval with the same checkout ID; results are persistent server-side. |

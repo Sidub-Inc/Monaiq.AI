@@ -9,7 +9,7 @@ auto-invoke:
 tags: [sdk, features, licensing, entitlements, access, ratelimit]
 category: integration
 allowed-tools: [Read, Write, Edit, Grep, Glob, Bash, product, product_feature, feature_offering, implement_product_feature, fetch_step_resources, monaiq_journal, mcp__plugin_monaiq_monaiq__product, mcp__plugin_monaiq_monaiq__product_feature, mcp__plugin_monaiq_monaiq__feature_offering, mcp__plugin_monaiq_monaiq__implement_product_feature, mcp__plugin_monaiq_monaiq__fetch_step_resources, mcp__plugin_monaiq_monaiq__monaiq_journal]
-argument-hint: "featureKey, featureType (access|ratelimit|quota|limit)"
+argument-hint: "featureKey, featureType (access|rate-limit|allowance|limit)"
 tier: 3
 invoked-by: [implement-licensing, manage-catalog]
 ---
@@ -81,7 +81,7 @@ Identify the feature to gate and determine its type. Use the `product_feature` t
 
 ## Feature-Type Decision Table
 
-| Aspect | Feature Flag (Access) | Usage Limit (RateLimit) | Allowance (Quota) | Limit |
+| Aspect | Feature flag (`access`) | Usage limit (`rate-limit`) | Allowance (`allowance`) | Limit (`limit`) |
 |--------|----------------------|-------------------------|-------------------|-------|
 | Pattern | Assert → allowed/denied | Get feature → record consumption → assert (throws over the limit) | Get feature → record use (throws when the period cannot cover it) | Assert the count after the action → allowed/denied |
 | Use case | Premium content, feature flags, capability toggles | API rate limits, burst protection — a cap per rolling window inside each runtime | Monthly exports, included units — so many uses per billing period, counted by the platform across every runtime of a seat | Projects per plan, retention days, file size — a number the app holds to, counted by the app |
@@ -97,19 +97,19 @@ Use when: a binary "allowed / not allowed" decision is sufficient (premium gate,
 
 Resolve platform-specific assertion types, call sequence, and runtime wiring through the required resources listed in the workflow before editing code.
 
-### Usage Limit Check (RateLimit — Metered Consumption)
+### Usage Limit Check (`rate-limit` — Metered Consumption)
 
 Use when: usage must be metered and bounded inside each runtime (API rate limits, burst protection, consumption-based features); so many uses per billing period is an allowance, below. Pattern is always multi-step — retrieve the feature record, record consumption, then assert whether the limit is still respected.
 
 > **Unlimited assignments.** In the domain model, `RateLimit = 0` represents an unlimited entitlement. When creating or updating a rate-limit assignment through the `feature_offering` MCP tool, send both `RateLimit` and `SampleSeconds` as the string `"unlimited"`; the tool maps that to the internal zero representation. Non-zero capped values must be positive integers for both fields.
 
-### Allowance Check (Quota — Uses per Billing Period)
+### Allowance Check (`allowance` — Uses per Billing Period)
 
-Use when: a capability is sold as so many uses per billing period. Retrieve the feature and record the use. A use the allowance does not cover is refused: it is neither counted nor reported, and the call throws with the date the period resets. To refuse the work before doing it, check first. An allowance of 0 is no cap: every use is counted and reported, and none is refused.
+Use when: a capability is sold as so many uses per billing period. Retrieve the feature and record the use. On a plan that charges for each use past the allowance, no use is refused: the allowance is included and the uses past it are billed. On a plan that charges nothing for it, a use the allowance does not cover is refused: it is neither counted nor reported, and the call throws with the date the period resets. To refuse the work before doing it, check first. An allowance of 0 is no cap: every use is counted and reported, and none is refused.
 
 ### Limit Check (Limit — A Number the App Holds To)
 
-Use when: the plan holds the app to a number of something the buyer keeps (projects, days of history, file size). The app counts what the buyer holds; the platform never counts it. Before the action that adds one, assert the count the app would hold AFTER it — `LimitLicenseAssertion.Create(featureKey, count)` (.NET) / `LimitAssertion.create(featureKey, count)` (JS): with a limit of 3, creating the fourth passes 4 and is denied. Read the limit with `GetLimit` / `client.getLimit` to show "7 of 10" or size a control; no number means unlimited. Needs SDK 2.4.0 or later.
+Use when: the plan holds the app to a number of something the buyer keeps (projects, days of history, file size). The app counts what the buyer holds; the platform never counts it. Before the action that adds one, assert the count the app would hold AFTER it — `LimitLicenseAssertion.Create(featureKey, count)` (.NET) / `LimitAssertion.create(featureKey, count)` (JS): with a limit of 3, creating the fourth passes 4 and is denied. Read the limit with `GetLimit` / `client.getLimit` to show "7 of 10" or size a control; no number means unlimited.
 
 Rate-limit and consumption exceptions are product signals and must not be silently swallowed. Surface them in logs/UI/validation paths so the user understands when an entitlement or quota blocked the action.
 
@@ -123,6 +123,26 @@ class RateLimitBoundary extends React.Component<{children: React.ReactNode}, {hi
   render() { return this.state.hit ? <p>Rate limited — try again soon.</p> : this.props.children; }
 }
 ```
+
+### Report Who Uses a Feature
+
+The seller sees whether the app uses each feature, and who uses it, from what the app reports.
+
+- `AssertLicense` / `client.assertLicense` reports the check of an on/off feature or a limit by itself, in both SDKs. Add no call.
+- A use of a rate limit or an allowance is reported by `PerformOperation` / `performOperation` in both. Add no other call.
+- Nothing is reported without the consumption URI in either SDK, so set that even in an app that records no usage.
+
+When the user asks to have a feature checked and reported to Monaiq, add the check. When the check is already there, make sure the consumption URI is set.
+
+### Report Who Is Turned Away
+
+Every feature kind has a denial branch, and the seller learns from it which features customers want and do not have. Where the app turns a customer away (it refuses what they asked for, shows them a locked feature or an upgrade prompt, or tells them they reached a limit), call `ReportRefusal(serviceRef, context, featureKey)` (.NET) / `client.reportRefusal(featureKey)` (JS) once.
+
+- Do not call it on every check that answers no. A check that only decides what to draw, such as a menu, is not a customer asking for the feature.
+- Do not call it when an allowance is used up or a rate limit is passed: the SDK reports those itself. A plan that does not include the allowance at all is the app's to report.
+- It needs the consumption URI, so set that even in an app that records no usage. It is never billed, and a report that cannot be delivered does not throw or reject.
+
+Tell the user what they gain: the features their customers were turned away from are on the Usage page, and `business` answers with them (measure `turned-away`, split by `feature`).
 
 ### Build and Verify
 
@@ -161,15 +181,17 @@ Build-and-verify guidance is delivered by `implement_product_feature` step 2 via
 | Wrong assertion type used | Runtime type-mismatch error | Check the feature's kind — resolve `monaiq://platforms/api-surface/{platform}` for the correct assertion type per kind, and `monaiq://domain/model` for the kind enum. |
 | Namespace import errors | Build fails with missing type references | Resolve `monaiq://domain/namespaces` and verify all imports match the authoritative reference. |
 | Assertion returns unexpected result | Feature check returns denied when it should be allowed | Verify the feature is assigned to the user's offering with the correct value (Allowed, not Denied). Check via the `feature_offering` tool. |
-| Consumption recording fails | Recording operation throws for RateLimit or Quota features | Verify the feature type is RateLimit or Quota (not Access). Check that the consumption amount is a positive number. Resolve `monaiq://platforms/pitfalls/{platform}` for platform-specific error modes. |
+| Consumption recording fails | Recording operation throws for `rate-limit` or `allowance` features | Verify the feature type is `rate-limit` or `allowance` (not `access`). Check that the consumption amount is a positive number. Resolve `monaiq://platforms/pitfalls/{platform}` for platform-specific error modes. |
 
 Feature-gate code is additive — failed implementations can be corrected by editing the source file. No rollback needed.
 </error-recovery>
 
 <success_criteria>
-- Correct assertion type used for each feature kind (Access, RateLimit, Quota or Limit).
+- Correct assertion type used for each feature type (`access`, `rate-limit`, `allowance` or `limit`).
 - Feature checks return allowed for valid licenses with the feature granted.
 - Application handles the denied case gracefully.
+- The consumption URI is set, so the checks and uses the SDK reports reach the seller.
+- Where the app turns a customer away, it reports it once with `ReportRefusal` / `reportRefusal`, and not where it only decides what to draw.
 - No namespace errors — all imports match `monaiq://domain/namespaces`.
 - Project builds without errors.
 </success_criteria>

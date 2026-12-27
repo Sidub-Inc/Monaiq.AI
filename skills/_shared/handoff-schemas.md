@@ -31,7 +31,7 @@ Persist handoff packets in `.monaiq/STATE.md` summaries or `.monaiq/JOURNAL.md` 
 
 ## pricingPlan
 
-- `tiers[]` with `name`, `classification`, `baseRate`, `currency`, `interval`, and `features[]`
+- `tiers[]` with `name`, `billing`, `baseRate`, `currency`, `interval`, and `features[]`
 
 ## sdkConfig
 

@@ -82,14 +82,16 @@ When users describe what they want using everyday language, map their terms to M
 
 | User Says | Monaiq Concept | Details |
 |-----------|---------------|---------|
-| "subscription" / "recurring billing" | ProductOffering | LicenseClassification = Subscription |
-| "free trial" / "trial period" | ProductOffering | LicenseClassification = Trial |
-| "one-time purchase" / "perpetual license" | ProductOffering | LicenseClassification = Perpetual |
+| "subscription" / "recurring billing" | ProductOffering | Billing = Recurring |
+| "free trial" / "trial period" | ProductOffering | Billing = Trial |
+| "one-time purchase" / "perpetual license" | ProductOffering | Billing = OneTime |
+| "pay as you go" / "usage-based" | ProductOffering | Billing = PayAsYouGo |
+| "free tier" / "free plan" | ProductOffering | Billing = Free |
 | "license key" / "activation key" / "license code" | EncodedCredential | One `SIDUB_LIC_` string scoped to ONE seat of a license. Returned by a completed checkout, or issued on the seat page (shown once, listable and revocable there), then stored by the app. Not the account API key. |
-| "feature flag" / "premium feature" | ProductAccessFeature | Gated by FeatureKey |
-| "rate limit" / "calls per minute" / "burst limit" | ProductRateLimitFeature | A cap per rolling time window inside each runtime |
-| "monthly quota" / "N per month" / "included units" / "allowance" | ProductQuotaFeature | So many uses per billing period, counted by the platform across every runtime; an allowance of 0 counts every use and caps none |
-| "N projects per plan" / "retention days" / "max file size" / "up to N" | ProductLimitFeature | A number the app holds to; the app counts it, the platform never does |
+| "feature flag" / "premium feature" | ProductAccessFeature (type `access`) | Gated by FeatureKey |
+| "rate limit" / "calls per minute" / "burst limit" | ProductRateLimitFeature (type `rate-limit`) | A cap per rolling time window inside each runtime |
+| "monthly quota" / "N per month" / "included units" / "allowance" | ProductQuotaFeature (type `allowance`) | So many uses per billing period, counted by the platform across every runtime; an allowance of 0 counts every use and caps none |
+| "N projects per plan" / "retention days" / "max file size" / "up to N" | ProductLimitFeature (type `limit`) | A number the app holds to; the app counts it, the platform never does |
 | "offering" (also said as "pricing tier" or "plan") | ProductOffering | Bundles features at a price point. Say "offering" back to the user; "plan" is reserved for their Monaiq plan |
 | "product" / "app" / "software" | Product | The scope boundary for all features and offerings |
 
@@ -135,7 +137,7 @@ is created automatically on first sign-in. No credential is ever passed to tools
 Gather the user's current state by calling these tools in sequence:
 
 1. Call `getting_started` to get the onboarding checklist — shows which setup steps are complete.
-2. Call `profile` to get `ProfileStatus`, `ResellerStatus`, `IssuerClientId`, `platformPlan`, `payouts`, `canSell` and `notices`.
+2. Call `profile` to get `ProfileStatus`, `ResellerStatus`, `IssuerClientId`, `platformPlan`, `payouts`, `canSellFree`, `canSell`, `attention` and `appProblems`.
 3. Call `product` with a list action to check for existing products.
 4. If products exist, call `offering` with a list action to check for existing offerings.
 
@@ -147,9 +149,10 @@ Build a state picture from the results:
 | `hasOfferings` | Offering list is non-empty |
 | `profileComplete` | ProfileStatus is "Completed" |
 | `resellerEnabled` | ResellerStatus is "Enabled" |
-| `canSell` | The `canSell` field of `profile`: seller terms are accepted, `platformPlan.hasStanding` is true, and `payouts.state` is `Connected` or `Needs attention` (a seller who is still paid out). `canSellBlockedBy` names what is missing: `terms`, `plan`, `payouts` |
+| `canSellFree` | The `canSellFree` field of `profile`: a free or trial offering can go on sale and be taken now, because seller terms are accepted and the account holds a plan. `canSellFreeBlockedBy` names what is missing: `terms`, `plan`, `paused` |
+| `canSell` | The `canSell` field of `profile`: an offering that charges money can go on sale and be paid for, because the account is invited, seller terms are accepted, `platformPlan.hasStanding` is true, and `payouts.state` is `Connected` or `Needs attention` (a seller who is still paid out). `canSellBlockedBy` names what is missing: `invitation`, `terms`, `plan`, `payouts` |
 
-`resellerEnabled` and `canSell` are different questions. The first says the account is a seller; the second says Monaiq will let a buyer's checkout complete for it and the seller will be paid. An account can be `resellerEnabled` with `platformPlan.standing` of `None` — catalog work, credentials, and SDK integration all proceed normally, and the unblock for selling is to send the user to `platformPlan.nextStep.url` (the `sellerWizardUri` in `monaiq://config/endpoints`), which states which plans are open. Never attempt to buy a plan through a tool; route to `profile-onboarding` when the user wants to understand their standing. When `canSellBlockedBy` holds `payouts`, send the user to `payouts.portalUrl`. While payouts were never connected it is the same wizard, which takes them through the business name, the seller agreement, the plan and payouts (their country first, then the payments partner's screens for their details and bank account), so a user missing both the plan and payouts gets that one link once; once payouts were connected it is the Payouts page (the `payoutsUri` in `monaiq://config/endpoints`). Catalog work, publishing and SDK work carry on; until payouts are connected, buyers cannot pay for a paid offering.
+`resellerEnabled`, `canSellFree` and `canSell` are different questions. The first says the account is a seller; the second says a buyer can take its free and trial offerings; the third says Monaiq will let a buyer pay for an offering that charges money and the seller will be paid. Any account can become a seller and sell free and trial offerings. When `canSellBlockedBy` holds `invitation`, this account is not invited to charge money yet and the user starts free: say `payouts.line` once, create and draft offerings of any kind, put free and trial offerings on sale, keep offerings that charge money in `Draft`, and offer `payouts.portalUrl` (where the user asks for an invitation) when they want to charge money; never send the user to set up payouts while it is missing. An account can be `resellerEnabled` with `platformPlan.standing` of `None`: catalog work, credentials, and SDK integration all proceed normally, and the unblock for selling is to send the user to `platformPlan.nextStep.url` (the `sellerWizardUri` in `monaiq://config/endpoints`), which states which plans are open. Never attempt to buy a plan through a tool; route to `profile-onboarding` when the user wants to understand their standing. When `canSellBlockedBy` holds `payouts`, send the user to `payouts.portalUrl`. While payouts were never connected it is the same wizard, which takes them through the business name, the seller agreement, the plan and payouts (their country first, then the payments partner's screens for their details and bank account), so a user missing both the plan and payouts gets that one link once; once payouts were connected it is the Payouts page (the `payoutsUri` in `monaiq://config/endpoints`). Catalog work, publishing and SDK work carry on; until payouts are connected, buyers cannot pay for a paid offering.
 
 ## Scenario Classification
 
@@ -197,7 +200,7 @@ Present two options:
 
 **Interaction 1 — starter feature set.** Recommend a starter feature set inferred from `analyze-codebase` (or the prior analysis on the route packet/journal). The recommendation is the default; the host-native question lets the user approve, refine features, refine pricing, or pause to inspect the analysis. Map binary capabilities to `ProductAccessFeature`, per-window throughput caps to `ProductRateLimitFeature`, and so-many-uses-per-billing-period capabilities to `ProductQuotaFeature`. Confirm via `CHECKPOINT-PRE-CATALOG-MUTATION` when the user advances to catalog creation.
 
-**Interaction 2 — starter pricing model.** Recommend one pricing model (Free + Trial + Subscription | Perpetual | Usage-based) tied to the inferred capability mix and app type. The recommendation is the default; the host-native question lets the user approve, swap models, refine tiers, or hand off to `design-monetization` for deeper pricing work. Confirm via `CHECKPOINT-PRICING-APPROVAL` when handing off, or `CHECKPOINT-PRE-CATALOG-MUTATION` when applying inline.
+**Interaction 2 — starter pricing model.** Recommend one pricing model (Free + Trial + Subscription | One-time | Usage-based) tied to the inferred capability mix and app type. The recommendation is the default; the host-native question lets the user approve, swap models, refine tiers, or hand off to `design-monetization` for deeper pricing work. Confirm via `CHECKPOINT-PRICING-APPROVAL` when handing off, or `CHECKPOINT-PRE-CATALOG-MUTATION` when applying inline.
 
 After both interactions, hand off to `manage-catalog` with the pre-filled `quickStartSpec` context. Quick Start does not create or update catalog entities directly; route to `manage-catalog` before any `product`, `product_feature`, `offering`, or `feature_offering` mutation.
 

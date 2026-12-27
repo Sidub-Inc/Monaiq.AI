@@ -31,7 +31,7 @@ If invoked without upstream context, gathers requirements through conversation.
 
 <output-context>
 Provides to manage-catalog:
-- pricingPlan: { tiers: [{ name, classification, baseRate, currency, interval, features: [{ key, type, value }] }] }
+- pricingPlan: { tiers: [{ name, billing, baseRate, currency, interval, features: [{ key, type, value }] }] }
 - productName: user's product name
 
 Discovery chain endpoint: design-monetization [pricingPlan] → manage-catalog (creates catalog entities from the plan)
@@ -76,20 +76,20 @@ Infer the appropriate number of tiers from: scenario-advisor output (if availabl
 
 Using pricing patterns from `monaiq://patterns/pricing`, propose a complete tier structure:
 
-| Tier | Name | License Type | Price | Interval | Features Included |
-|------|------|-------------|-------|----------|-------------------|
-| 1 | [e.g., Free] | Subscription | $0 USD | 1 Month | [list with access/rate-limit/allowance/limit values] |
-| 2 | [e.g., Pro] | Subscription | $X | 1 Month | [list with access/rate-limit/allowance/limit values] |
-| 3 | [e.g., Enterprise] | Subscription | $Y | 1 Month | [list with access/rate-limit/allowance/limit values] |
+| Tier | Name | Billing | Price | Interval | Features Included |
+|------|------|---------|-------|----------|-------------------|
+| 1 | [e.g., Free] | Free | none | none | [list with access/rate-limit/allowance/limit values] |
+| 2 | [e.g., Pro] | Recurring | $X USD | 1 Month | [list with access/rate-limit/allowance/limit values] |
+| 3 | [e.g., Enterprise] | Recurring | $Y USD | 1 Month | [list with access/rate-limit/allowance/limit values] |
 
-Every priced tier, $0 included, names its currency: `PricingValidation` refuses a `BaseRate` (even 0) without a `Currency`. A Trial tier carries no price and no currency; its length is `TrialDays` on the offering (1 to 90, required on a Trial; 7 days when created without one). Mark an offering `AddOn` (a boolean, false unless set) when customers should hold it alongside their plan; otherwise a customer holds one plan of the product at a time.
+Each tier states how it bills in `Billing`, one value whose `kind` decides what it holds: `Recurring` has a `Price` above 0, a `Currency` and a `Period`; `OneTime` a `Price` above 0 and a `Currency`; `PayAsYouGo` a `Currency` and a `Period`, and no price of its own, so it is billed for use alone; `Free` nothing. A `Trial` tier carries no price and no currency; its length is its `Days` (1 to 90). Mark an offering `AddOn` (a boolean, false unless set) when customers should hold it alongside their plan; otherwise a customer holds one plan of the product at a time.
 
 For each feature in each tier, specify:
 - Feature flags (Access features): `Allowed` or `Denied`
-- Usage limits (RateLimit features): quota value and time window (e.g., "1000 per hour")
-- Allowances (Quota features): uses per billing period (e.g., "500 exports per month") — 0 is no cap: every use is counted and reported, and none is refused. Carry forward the value-path decisions from `analyze-codebase` (§ Trace Value Paths); if none were recorded, ask which other surfaces return the same value before fixing the number, because an unmetered path makes the allowance meaningless
-- Limits (Limit features): the number the app holds to (e.g., "10 projects", "90 days of history"), or unlimited. The app counts it; needs SDK 2.4.0 or later
-- Per-use price (optional): the feature offering's `Rate`, billed on every reported use of a Subscription license
+- Usage limits (`rate-limit` features): the limit and its time window (e.g., "1000 per hour")
+- Allowances (`allowance` features): uses per billing period (e.g., "500 exports per month") — 0 is no cap: every use is counted and reported, and none is refused. Carry forward the value-path decisions from `analyze-codebase` (§ Trace Value Paths); if none were recorded, ask which other surfaces return the same value before fixing the number, because an unmetered path makes the allowance meaningless
+- Limits (Limit features): the number the app holds to (e.g., "10 projects", "90 days of history"), or unlimited. The app counts it
+- Per-use price (optional, on a `Recurring` or `PayAsYouGo` tier only): the feature offering's `Rate`, billed on every reported use
 
 > **Unlimited tiers.** When calling the `feature_offering` MCP tool, set both `RateLimit` and `SampleSeconds` to the string `"unlimited"` for an uncapped assignment. The tool maps that input to the domain's zero-as-unlimited representation internally. Paid capped tiers set explicit positive values (e.g. `RateLimit = 1000` with `SampleSeconds = 3600` for 1000/hour).
 
@@ -101,7 +101,7 @@ Present the proposal and invite feedback. Common refinements:
 - Adjust tier count (add/remove tiers)
 - Change feature inclusion (move features between tiers)
 - Modify pricing (change base rates, intervals)
-- Change license type (switch from Subscription to Perpetual — called `LicenseClassification` in Monaiq)
+- Change how a tier bills (from Recurring to OneTime, for example — called `Billing` in Monaiq; fixed once licenses are sold from it)
 - Add consumption metering (layer on usage limits)
 
 Iterate until the user approves the tier structure.

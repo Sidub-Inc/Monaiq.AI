@@ -28,7 +28,7 @@ Follows the skill layout and shared workflows in `_shared/protocols.md`. This sk
 <input-output-contract>
 Input from `getting-started`: `userScenario`, `detectedState`, optional `quickStartSpec`, and route boundaries (`activePlatform`, `targetProject`, `outOfScopePlatforms`). Direct invocation must rebuild equivalent context through session/profile/catalog state detection.
 
-Output: `catalogSpec: { productCode, features: [{ key, type, displayName }], offerings: [{ code, classification, baseRate, currency, interval }], assignments: [{ featureKey, offeringCode, accessLevel | rateLimit | allowance }] }`, preserved route boundaries (`activePlatform`, `targetProject`, `outOfScopePlatforms`), plus `catalogComplete: true` after read-back verification. Downstream chain: `manage-catalog` -> `implement-licensing` -> `implement-feature`.
+Output: `catalogSpec: { productCode, features: [{ key, type, displayName }], offerings: [{ code, billing, baseRate, currency, interval }], assignments: [{ featureKey, offeringCode, accessLevel | rateLimit | allowance }] }`, preserved route boundaries (`activePlatform`, `targetProject`, `outOfScopePlatforms`), plus `catalogComplete: true` after read-back verification. Downstream chain: `manage-catalog` -> `implement-licensing` -> `implement-feature`.
 </input-output-contract>
 
 <checkpoint-workflow-directive>
@@ -62,7 +62,7 @@ For `CHECKPOINT-PRE-CATALOG-MUTATION`, `CHECKPOINT-PRE-PUBLISH-OFFERING`, and an
 
 ### Interaction 1: starter product and features
 
-Recommend a starter product (name + derived code) and feature set inferred from upstream evidence. Map binary capabilities to `ProductAccessFeature`, per-window throughput caps to `ProductRateLimitFeature`, so-many-uses-per-billing-period capabilities to `ProductQuotaFeature`, and numbers the app holds to (projects, retention days, file size) to `ProductLimitFeature`; derive feature keys lowercase-hyphenated from the capability name. Present as the default; invoke the **Host-Native Ask Pattern** (see `_shared/protocols.md` § Host-Native Ask Pattern) with options: approve the starter catalog, refine features, refine the product name, or pause to inspect the source analysis. Block until the user responds.
+Recommend a starter product (name + derived code) and feature set inferred from upstream evidence. Map binary capabilities to `"Type": "access"`, per-window throughput caps to `"Type": "rate-limit"`, so-many-uses-per-billing-period capabilities to `"Type": "allowance"`, and numbers the app holds to (projects, retention days, file size) to `"Type": "limit"`; derive feature keys lowercase-hyphenated from the capability name. Present as the default; invoke the **Host-Native Ask Pattern** (see `_shared/protocols.md` § Host-Native Ask Pattern) with options: approve the starter catalog, refine features, refine the product name, or pause to inspect the source analysis. Block until the user responds.
 
 Confirm via `CHECKPOINT-PRE-CATALOG-MUTATION` before any `product` / `product_feature` create call. Smart defaults: Product Status = `Active`, feature key derived from name.
 
@@ -71,16 +71,18 @@ Confirm via `CHECKPOINT-PRE-CATALOG-MUTATION` before any `product` / `product_fe
 Ask how the user wants to charge, or use `quickStartSpec.pricingChoice` if provided. When asking, invoke the **Host-Native Ask Pattern** (see `_shared/protocols.md` § Host-Native Ask Pattern) with the pricing options listed below as option labels. Block until the user responds.
 
 Present pricing options in plain language:
-- **"Free trial + paid subscription"** → Create a Trial offering (no price and no currency) + Subscription offering ($X/month). A Trial offering runs for the length the seller sets in `TrialDays` (1 to 90, required on a Trial; 7 days when a Trial is created without one), so ask the user how long and set it. A trial is once per account and one seat.
-- **"Just a subscription"** → Create a Subscription offering ($X/month)
-- **"One-time purchase"** → Create a Perpetual offering ($X one-time)
-- **"Free tier + paid tier"** → Create a free Subscription ($0/month, `BaseRate: 0` with `Currency: "USD"`, because a price of zero still needs a currency) + paid Subscription ($X/month)
-- **"Usage-based"** → Create a Subscription with usage limit values scaled per tier
+- **"Free trial + paid subscription"** → Create an offering with `"Billing": {"kind": "Trial", "Days": N}` (no price and no currency) + one with `"Billing": {"kind": "Recurring", "Price": X, "Currency": "USD", "Period": {"Interval": 1, "Unit": "Month"}}`. A trial runs for its `Days` (1 to 90), so ask the user how long. A trial is once per account and one seat.
+- **"Just a subscription"** → Create an offering with a `Recurring` billing ($X/month)
+- **"One-time purchase"** → Create an offering with `"Billing": {"kind": "OneTime", "Price": X, "Currency": "USD"}` ($X once)
+- **"Free tier + paid tier"** → Create an offering with `"Billing": {"kind": "Free"}` (no price, no currency) + one with a `Recurring` billing ($X/month)
+- **"Usage-based"** → Create an offering with `"Billing": {"kind": "PayAsYouGo", "Currency": "USD", "Period": {"Interval": 1, "Unit": "Month"}}`, then give its access, rate-limit or allowance features a `Rate` (the charge per use) before it is listed; or a `Recurring` offering whose features carry a `Rate` on top of its price
 
 For each pricing tier (called an Offering in Monaiq), apply smart defaults:
 - Currency: `USD`
-- Interval: 1 Month for Subscription, none for Perpetual. For Trial the interval does not decide the window: `TrialDays` does (required on a Trial; the default is 7 days when created without one). A Trial carries no `BaseRate` and no `Currency`
-- Status: `Draft` (safe default — user publishes when ready). Publishing never waits on payouts: when a paid offering goes on sale while buyers cannot pay yet, the `offering` tool's hints carry a note with where payouts stand and the one link to finish them; relay it once and carry on
+- `Billing`: always stated on create; it is fixed once licenses are sold from the offering
+- `Period`: `{"Interval": 1, "Unit": "Month"}` for Recurring and PayAsYouGo; a OneTime, Free or Trial billing has none. A trial's window is its `Days` (7 unless the user says otherwise). A trial and a free plan carry no `Price` and no `Currency`
+- `Billing` is one value: an update that changes the price, the currency or the period sends the whole `Billing`
+- Status: `Draft` (safe default — user publishes when ready). An offering that charges money stays in `Draft` while `profile` step 1 `canSellBlockedBy` holds `invitation`: listing it answers `SellerAdmissionRequired` and saves nothing, so relay the `message` once and offer a free or trial offering, which goes on sale now (see `_shared/protocols.md` § Refused For The Invitation). Publishing never waits on payouts: when a paid offering goes on sale while buyers cannot pay yet, the `offering` tool's hints carry a note with where payouts stand and the one link to finish them; relay it once and carry on
 
 [CONFIRM] Execute tool calls: `offering` (create for each tier) → `feature_offering` (assign features to each offering).
 
@@ -90,11 +92,10 @@ Default assignment values:
 
 - Catalog identifiers (offering ids, product ids, feature keys) referenced in code MUST live in a constants module. Inline string literals are forbidden.
 
-**Required payload shape — `feature_offering` create for an access feature.** `ServiceAccessLevel` is required; omitting it is rejected by the API. Always send it explicitly:
+**Required payload shape — `feature_offering` create.** A feature offering takes the type of the product feature its `FeatureKey` names, so send that type's fields and no type field. For an access feature `ServiceAccessLevel` is required; omitting it is rejected by the API. Always send it explicitly:
 
 ```json
 {
-  "__sidub_entityType": "ProductFeatureOffering.ServiceAccess",
   "OfferingId": "<offering-id>",
   "FeatureKey": "<feature-key>",
   "ServiceAccessLevel": "Allowed"
@@ -103,23 +104,25 @@ Default assignment values:
 
 For rate-limit features, both `SampleSeconds` and `RateLimit` are required (use matching `"unlimited"` strings or matching positive integers — asymmetric combinations are rejected).
 
-For allowance features, send `"__sidub_entityType": "ProductFeatureOffering.Quota"` with `Allowance` — the uses per billing period, 0 or more. An `Allowance` of 0 (or the string `"unlimited"`) is no cap: every use is counted and reported, and none is refused.
+For allowance features, send `Allowance` — the uses per billing period, 0 or more. An `Allowance` of 0 (or the string `"unlimited"`) is no cap: every use is counted and reported, and none is refused.
 
-For limit features, send `"__sidub_entityType": "ProductFeatureOffering.Limit"` with `Limit` — the number the app holds to, 0 or more, or `null` (or the string `"unlimited"`) for unlimited. A limit needs SDK 2.4.0 or later: an older .NET SDK (before 2.4.0) fails the whole authorization for a license carrying a Limit, not just that feature.
+For limit features, send `Limit` — the number the app holds to, 0 or more, or `null` (or the string `"unlimited"`) for unlimited. A limit carries no `Rate`: a `Rate` sent for one is refused.
+
+Access, rate-limit and allowance feature offerings may carry `Rate`, the charge for one use, on a `Recurring` or `PayAsYouGo` offering only. Every response names the feature offering's type as `Type`.
 
 Do not send an `Id` on any create: the server mints every catalog id and ignores a supplied one. Read the id back from the create response.
 
 **Read-back verification (mandatory after any create/update of paid-tier assignments):**
 1. Call `feature_offering` (list) for each paid offering.
-2. Assert every `ProductFeatureOffering.ServiceAccess` row has `ServiceAccessLevel: "Allowed"` (unless the user explicitly intended `Denied` for that tier).
+2. Assert every `"Type": "access"` row has `ServiceAccessLevel: "Allowed"` (unless the user explicitly intended `Denied` for that tier).
 3. If any assignment shows `ServiceAccessLevel: "Denied"` that the user did not intend, stop and surface it to the user — this is the silent-failure mode where customers receive credentials but `AssertLicense` always returns `false`. Re-run `feature_offering` (update) with the correct level.
 
 ## Utility Workflows
 
 When state detection shows everything already exists, offer these options:
 
-- **Update features**: Add new features to existing product, modify feature key, change feature type
-- **Modify offerings**: Change pricing, update billing schedule, change license type (e.g., promote Trial to Subscription — called `LicenseClassification` in Monaiq)
+- **Update features**: Add new features to existing product and rename them; a feature's key and type are fixed, so a different type is a new feature
+- **Modify offerings**: Change pricing, update billing schedule, change how it bills (`Billing`, while no licenses are sold from it)
 - **Modify assignments**: Change feature values for a pricing tier — toggle access, adjust rate limits, allowances or limits
 - **Add tier**: Create a new pricing tier (Offering) and assign features (common when adding a free or enterprise tier)
 - **View catalog**: Show full product → features → pricing tiers → feature assignments summary
@@ -133,8 +136,8 @@ When state detection shows everything already exists, offer these options:
 |--------------|---------|----------------|
 | Product creation fails | Tool returns error on `product` create | Retry once. On `AuthError`, ask the user to complete their MCP client's OAuth sign-in, then retry. |
 | Feature creation fails after product created | `product_feature` returns validation error | Product is safe — retry the feature creation with corrected input. List existing features first to avoid duplicates. |
-| Offering creation fails after features created | `offering` returns error | Product and features are safe. Retry offering creation. Check that LicenseClassification is valid (Trial, Subscription, or Perpetual). |
-| Feature assignment fails after offering created | `feature_offering` returns error | Offering exists but is incomplete. Retry assignment. Verify FeatureKey matches exactly and feature type matches assignment type (Access → ServiceAccessFeatureOffering, RateLimit → RateLimitFeatureOffering, Quota → QuotaFeatureOffering, Limit → LimitFeatureOffering). |
+| Offering creation fails after features created | `offering` returns error | Product and features are safe. Retry offering creation. Check that `Billing` is stated and valid (Recurring, PayAsYouGo, OneTime, Free or Trial) and that the price fields match it. |
+| Feature assignment fails after offering created | `feature_offering` returns error | Offering exists but is incomplete. Retry assignment. Verify FeatureKey matches exactly and the fields sent are the feature's type's (access: ServiceAccessLevel; rate-limit: SampleSeconds and RateLimit; allowance: Allowance; limit: Limit, with no Rate). |
 | Partial catalog state | Some entities created, process interrupted | Re-run state detection — the skill will resume from the last incomplete step. Already-created entities are preserved. |
 
 Creates are not deduplicated: the server mints a new id on every create, so a repeated `product` create makes a second product. List before creating, and pass an `idempotencyKey` on create/update/delete so a retried call within 5 minutes returns the cached response instead of executing again. Feature assignments can be updated in place.
