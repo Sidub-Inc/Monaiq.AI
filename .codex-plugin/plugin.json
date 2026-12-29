@@ -1,6 +1,6 @@
 {
   "name": "monaiq",
-  "version": "2.9.86",
+  "version": "2.9.91",
   "description": "Add licensing, subscriptions, and feature gates to your .NET or JavaScript (React and Node) app - AI-guided SDK integration, pricing design, and catalog management.",
   "author": {
     "name": "Sidub Inc.",
@@ -47,8 +47,8 @@
       "Subagents"
     ],
     "websiteURL": "https://monaiq.com",
-    "privacyPolicyURL": "https://monaiq.com/privacy",
-    "termsOfServiceURL": "https://monaiq.com/terms",
+    "privacyPolicyURL": "https://monaiq.com/legal/privacy",
+    "termsOfServiceURL": "https://monaiq.com/legal/terms",
     "brandColor": "#6366F1",
     "defaultPrompt": [
       "Use Monaiq to add licensing to my .NET app.",

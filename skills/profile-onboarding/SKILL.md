@@ -122,7 +122,7 @@ The `IssuerClientId` is the primary identifier for the seller account. It is use
 
 ## Payouts
 
-A seller is paid through Finix, Monaiq's payment partner, which boards sellers in Canada only. In the Monaiq Portal the seller gives their country first, then Finix's secure page takes their business details, the bank account they are paid into and an ID check, and returns to Monaiq. Finix runs the payouts to their bank; Monaiq keeps its platform fee on each sale, and keeps it on every refund: when the seller refunds a sale, and when Monaiq refunds a payment by itself, one that arrived for an invoice already paid or cancelled or one at checkout for a license it couldn't issue.
+A seller is paid through their payment partner, which boards businesses in Canada only. In the Monaiq Portal the seller gives their country first, then the payment partner's secure page takes their business details, the bank account they are paid into and an ID check, and returns to Monaiq. The payment partner runs the payouts to their bank; Monaiq keeps its platform fee on each sale, and keeps it on every refund: when the seller refunds a sale, and when Monaiq refunds a payment by itself, one that arrived for an invoice already paid or cancelled or one at checkout for a license it couldn't issue.
 
 `profile` step 1 returns a `payouts` block: `state`, `line`, `outstanding`, `deadline` and `portalUrl`. It also carries `action`, the one thing the user does about it, in the Portal's words. It is Monaiq's own reading of the seller's payouts account, in eight words and never the provider's codes. Say `line` to the user as written.
 
