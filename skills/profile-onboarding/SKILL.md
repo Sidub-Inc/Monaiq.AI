@@ -122,7 +122,7 @@ The `IssuerClientId` is the primary identifier for the seller account. It is use
 
 ## Payouts
 
-A seller is paid through their payment partner, which boards businesses in Canada only. In the Monaiq Portal the seller gives their country first, then the payment partner's secure page takes their business details, the bank account they are paid into and an ID check, and returns to Monaiq. The payment partner runs the payouts to their bank; Monaiq keeps its platform fee on each sale, and keeps it on every refund: when the seller refunds a sale, and when Monaiq refunds a payment by itself, one that arrived for an invoice already paid or cancelled or one at checkout for a license it couldn't issue.
+A seller is paid through their payment partner, which boards businesses in Canada only. In the Monaiq Portal the seller gives their country first; where Monaiq's seller agreement has an amendment for that partner, an owner accepts it there. Then the payment partner's secure page asks about the seller and their business, and returns to Monaiq. The payment partner takes each buyer's payment and pays the seller; what it asks for and how it pays differ between partners, so say what `payouts.line` says rather than assuming a bank payout. Monaiq keeps its platform fee on each sale, and the partner's own fees are added to it: send the seller to the Fees page on Monaiq's site for them. Whether Monaiq's fee comes back on a refund depends on the partner, so state neither.
 
 `profile` step 1 returns a `payouts` block: `state`, `line`, `outstanding`, `deadline` and `portalUrl`. It also carries `action`, the one thing the user does about it, in the Portal's words. It is Monaiq's own reading of the seller's payouts account, in eight words and never the provider's codes. Say `line` to the user as written.
 
@@ -135,10 +135,10 @@ A seller is paid through their payment partner, which boards businesses in Canad
 | `Not started` | Payouts have not been set up. | false |
 | `Setting up` | The seller's details are still being given, or are being checked with nothing for the seller to do (`outstanding` is 0). | false |
 | `Connected` | The seller sells and is paid. Where their payouts account has no screen for changing details, `line` says they change them through Monaiq support. | true, except while `line` says the account isn't open to buyers yet: Monaiq finishes that, and nothing is needed from the user |
-| `Needs attention` | The seller still sells. Something is needed by `deadline` (`outstanding` above 0), or the account is being reviewed and nothing is needed from the seller (`outstanding` is 0); either way payouts to their bank may wait. | true |
+| `Needs attention` | The seller still sells. Something is needed by `deadline` (`outstanding` above 0), or the account is being reviewed and nothing is needed from the seller (`outstanding` is 0); either way being paid may wait. | true |
 | `Paused` | Selling is paused: the seller's customers keep access and their renewals wait. The provider wants something (`outstanding` above 0), is reviewing the account, the business is somewhere Monaiq takes no sellers yet, or Monaiq paused it. `line` says which. | false |
 | `Stopped` | The payouts account was declined. Licenses already sold run to the end of what was paid for and don't renew. | false |
-| `Disconnected` | The payouts account is no longer connected; the seller sets up payouts again. Licenses already sold run to the end of what was paid for and don't renew. | false |
+| `Disconnected` | The payouts account is no longer connected, by the seller's own disconnect, a withdrawn permission at the partner or Monaiq support; the seller sets up payouts again. Licenses already sold run to the end of what was paid for and don't renew. | false |
 
 `outstanding` is how many things are asked of the seller (0 when nothing is); `deadline` is when they are due, or null when there is no date. What the things are is shown on the Payouts page, not here.
 
